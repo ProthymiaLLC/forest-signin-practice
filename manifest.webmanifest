@@ -1,0 +1,10 @@
+{
+  "name": "Forest sign-in (test, made-up names)",
+  "short_name": "Sign in",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f7f8f1",
+  "theme_color": "#1d5a3a",
+  "icons": [{ "src": "icon.png", "sizes": "180x180", "type": "image/png" }]
+}

@@ -1,0 +1,670 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Forest sign-in practice</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+:root{color-scheme:light;--ground:#f7f8f1;--ink:#14251b;--pine:#1d5a3a;--moss:#dce9c9;--sun:#ffc93c;--clay:#a63a1c;--line:#a9b7a5}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--ground);color:var(--ink);font:18px/1.45 ui-rounded,"SF Pro Rounded",system-ui,sans-serif;-webkit-text-size-adjust:100%}
+main{max-width:1100px;margin:auto;padding:24px 20px 32px}
+h1{font-size:clamp(28px,5vw,44px);line-height:1.1;margin:0 0 20px;outline:0;overflow-wrap:anywhere}
+button,input{font:inherit;color:inherit}
+button{min-height:52px;padding:10px 20px;border:2px solid var(--line);border-radius:16px;background:#fff;cursor:pointer;touch-action:manipulation;overflow-wrap:anywhere}
+button:active{transform:scale(.98)}
+:focus-visible{outline:4px solid var(--sun);outline-offset:2px}
+.main{background:var(--pine);border-color:var(--pine);color:#fff}
+button:disabled{opacity:.4;cursor:default}
+.big{min-height:92px;font-size:26px;font-weight:700;width:100%}
+.plain{font-weight:400}
+.quiet{background:none;border-color:transparent;text-decoration:underline;padding-inline:8px;margin-top:16px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(148px,1fr));gap:12px}
+.child{display:grid;justify-items:center;gap:2px;padding:14px 8px;min-height:148px}
+.child b{font-size:22px}
+.child.here{background:var(--moss);border-color:var(--pine)}
+.child.left{background:#e8e8e2;border-style:dashed}
+small{font-size:15px}
+.pic{width:60px;height:60px;fill:var(--a);stroke:var(--b);stroke-width:3;stroke-linejoin:round;stroke-linecap:round}
+.pic .b{fill:none}
+.c0{--a:#7fb069;--b:#1d5a3a}.c1{--a:#ffc93c;--b:#8a4b12}.c2{--a:#e98a5b;--b:#7c2d12}.c3{--a:#7cc4d8;--b:#14506a}
+.two,.names{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px;margin-top:16px}
+footer{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:4px 16px;margin-top:12px}
+footer .quiet{margin:0}
+.state{margin:0;font-weight:700}
+.warn{background:var(--sun);border-radius:14px;padding:14px 18px;font-size:20px;font-weight:700}
+.done{font-size:24px}
+canvas{display:block;width:100%;aspect-ratio:1000/360;background:#fff;border:3px solid var(--ink);border-radius:16px;touch-action:none}
+form{display:grid;gap:12px;max-width:560px}
+input{font-size:24px;min-height:64px;padding:8px 16px;border:2px solid var(--ink);border-radius:14px;background:#fff;width:100%}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;min-width:640px;font-size:16px}
+th,td{text-align:left;padding:10px 12px 10px 0;border-bottom:1px solid var(--line);vertical-align:top}
+.sig{width:150px;height:54px;background:#fff}
+.sig polyline{fill:none;stroke:var(--ink);stroke-width:9;stroke-linecap:round;stroke-linejoin:round}
+.bad{color:var(--clay)}
+body{-webkit-user-select:none;user-select:none}input,table{-webkit-user-select:text;user-select:text}
+@media(max-width:480px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}main{padding:18px 14px 28px}}
+@media(prefers-reduced-motion:reduce){button:active{transform:none}}
+@media print{button,footer,.two{display:none}body{background:#fff}table{min-width:0}}
+
+.bar{background:var(--pine);color:#fff;padding:14px 20px}
+.bar div,#behind div{max-width:1060px;margin:auto}
+.bar div{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px}
+.bar p{margin:0;flex:1 1 280px;font-size:16px}
+.bar button{color:var(--ink);font-weight:700;background:var(--sun);border-color:var(--sun)}
+.bar button[aria-pressed=true]{background:#fff;border-color:#fff}
+#app{min-height:560px}
+#behind{background:#e6ebdb;padding:24px 20px 36px}
+#behind h2{margin:0 0 6px;font-size:26px}
+#behind button{font-size:16px;margin:16px 8px 0 0}
+</style>
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Sign in test">
+<meta name="robots" content="noindex">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon.png">
+</head>
+<body data-signal="on">
+<section class="bar" aria-label="Practice controls"><div>
+<p>Practice version with made-up names. Nothing you do here leaves this device. <b id="saved">Saving this screen on the device…</b> <span id="note"></span></p>
+<button id="signal" aria-pressed="false">No signal. Turn it on</button>
+</div></section>
+<div id="app"><main><h1>Opening…</h1></main></div>
+<section id="behind"><div>
+<h2>What the office has</h2>
+<p>A pretend office, so you can watch entries arrive when the signal returns.</p>
+<div class="scroll" id="office"></div>
+<button id="list">Pretend today's list didn't arrive</button><button id="clear">Clear the practice entries</button>
+</div></section>
+<script type="module">
+// Rules for the children's sign-in screen. No screen, storage or network code in here.
+
+const two = (n) => String(n).padStart(2, '0');
+
+const dayOf = (d) => `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}`;
+
+// The device's local time with its offset, such as 2027-01-11T08:42:10-08:00.
+function localISO(d) {
+  const off = -d.getTimezoneOffset();
+  const abs = Math.abs(off);
+  return `${dayOf(d)}T${two(d.getHours())}:${two(d.getMinutes())}:${two(d.getSeconds())}` +
+    `${off < 0 ? '-' : '+'}${two(Math.floor(abs / 60))}:${two(abs % 60)}`;
+}
+
+const timeText = (iso) =>
+  new Date(iso).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
+
+const REASONS = {
+  'old-list': "Today's list hasn't arrived on this iPad",
+  'adult-not-listed': "This adult isn't on the child's list",
+  'child-not-listed': "This child isn't on the list",
+  'second-arrival': 'Signed in more than once today',
+  'second-pickup': 'Someone already signed this child out today',
+  'no-arrival': 'Signed out with no sign-in on this iPad',
+};
+
+// What this iPad knows about one child today. It is a record, never a headcount.
+function childToday(entries, childName, day) {
+  const done = entries.filter((e) => e.day === day && e.child.name === childName && e.outcome === 'signed');
+  const last = done.at(-1) ?? null;
+  return {
+    arrived: done.some((e) => e.action === 'arriving'),
+    left: done.some((e) => e.action === 'leaving'),
+    last,
+  };
+}
+
+// Checks one sign-in or pickup before anyone signs. A pickup with any doubt goes to the teacher.
+function check({ action, child, adult, list, entries, now }) {
+  const day = dayOf(now);
+  const listed = list?.children.find((c) => c.name === child.name) ?? null;
+  const today = childToday(entries, child.name, day);
+  const reasons = [];
+  if (list?.day !== day) reasons.push('old-list');
+  if (!listed) reasons.push('child-not-listed');
+  else if (!listed.adults.includes(adult.name)) reasons.push('adult-not-listed');
+  if (action === 'arriving' && today.arrived) reasons.push('second-arrival');
+  if (action === 'leaving' && today.left) reasons.push('second-pickup');
+  if (action === 'leaving' && !today.arrived) reasons.push('no-arrival');
+  const stops = ['old-list', 'child-not-listed', 'adult-not-listed', 'second-pickup'];
+  const teacher = action === 'leaving' && reasons.some((r) => stops.includes(r));
+  return { reasons, teacher };
+}
+
+function inkLength(strokes) {
+  let total = 0;
+  for (const s of strokes) {
+    for (let i = 1; i < s.length; i++) total += Math.hypot(s[i][0] - s[i - 1][0], s[i][1] - s[i - 1][1]);
+  }
+  return total;
+}
+const MIN_INK = 120; // in a 1000-wide signature box, so a stray dot isn't a signature
+
+// Makes an entry that never changes afterwards.
+function makeEntry({ id, action, child, adult, signature, list, entries, now, device }) {
+  const { reasons, teacher } = check({ action, child, adult, list, entries, now });
+  if (!teacher && (!signature || inkLength(signature) < MIN_INK)) throw new Error('A signature is needed');
+  return Object.freeze({
+    id,
+    device,
+    day: dayOf(now),
+    at: localISO(now),
+    action,
+    child: { name: child.name },
+    adult: { name: adult.name },
+    outcome: teacher ? 'sent-to-teacher' : 'signed',
+    signature: teacher ? null : signature,
+    reasons,
+    listUpdated: list?.updated ?? null,
+  });
+}
+
+// Same content, whatever order the fields come in.
+const ordered = (v) => Array.isArray(v) ? v.map(ordered)
+  : v && typeof v === 'object' ? Object.fromEntries(Object.keys(v).sort().map((k) => [k, ordered(v[k])])) : v;
+const same = (a, b) => JSON.stringify(ordered(a)) === JSON.stringify(ordered(b));
+
+// Everything still missing before an entry may leave the iPad. Empty means it may.
+// This test version never deletes anything. The rule is here so that it can be tested first.
+function beforeClearing({ record, readBack, openConflict, copyRestored, keepUntil, now }) {
+  const missing = [];
+  if (!readBack || !same(record.entry, readBack)) missing.push('read back with the same time and signature');
+  if (openConflict !== false) missing.push('no open conflict');
+  if (copyRestored !== true) missing.push('restored once from a copy outside the iPad');
+  const keep = keepUntil ? new Date(keepUntil) : null;
+  const month = new Date(record.entry.at);
+  month.setMonth(month.getMonth() + 1);
+  if (!keep || Number.isNaN(+keep) || keep < month) missing.push('the copy is kept for at least a month');
+  return missing;
+}
+
+// Keeps entries on the iPad. An entry counts as saved only once the browser says the write finished.
+
+const done = (tx) => new Promise((ok, no) => {
+  tx.oncomplete = () => ok();
+  tx.onabort = tx.onerror = () => no(tx.error ?? new Error('The write did not finish'));
+});
+const result = (req) => new Promise((ok, no) => {
+  req.onsuccess = () => ok(req.result);
+  req.onerror = () => no(req.error);
+});
+
+async function openStore(name = 'forest-sign-in') {
+  const open = indexedDB.open(name, 1);
+  open.onupgradeneeded = () => {
+    open.result.createObjectStore('records', { keyPath: 'n', autoIncrement: true })
+      .createIndex('id', 'id', { unique: true });
+    open.result.createObjectStore('meta');
+  };
+  const db = await result(open);
+  db.onversionchange = () => db.close();
+
+  return {
+    // add, not put: a second entry with the same id is refused, never written over the first.
+    async save(entry) {
+      const tx = db.transaction('records', 'readwrite', { durability: 'strict' });
+      tx.objectStore('records').add({ id: entry.id, entry, state: 'waiting', flags: [] });
+      await done(tx);
+    },
+    // Changes only what we know about sending. The entry itself stays as signed.
+    async mark(id, { state, flags, confirmedAt }) {
+      const tx = db.transaction('records', 'readwrite', { durability: 'strict' });
+      const all = tx.objectStore('records');
+      const get = all.index('id').get(id);
+      get.onsuccess = () => {
+        const r = get.result;
+        if (r) all.put({ ...r, state, flags: flags ?? r.flags, confirmedAt: confirmedAt ?? r.confirmedAt });
+      };
+      await done(tx);
+    },
+    all: () => result(db.transaction('records').objectStore('records').getAll()),
+    getMeta: (key) => result(db.transaction('meta').objectStore('meta').get(key)),
+    async setMeta(key, value) {
+      const tx = db.transaction('meta', 'readwrite');
+      tx.objectStore('meta').put(value, key);
+      await done(tx);
+    },
+    close: () => db.close(),
+  };
+}
+
+
+// Sends waiting entries one at a time, oldest first. Each is read back before it counts as sent.
+// `office.send(entry)` answers { status, flags }, and `office.read(id)` answers { entry, flags }.
+// Either one throws when there is no connection. An error marked `refused` means the office was reached
+// but wouldn't take that one entry, so the others still go. Everything not sent is tried again next time.
+function createSync({ store, office, now = () => new Date() }) {
+  let running = null;
+
+  async function pass() {
+    const waiting = (await store.all()).filter((r) => r.state !== 'sent');
+    for (const { id, entry } of waiting) {
+      let sent, back;
+      try {
+        sent = await office.send(entry);
+        back = await office.read(id);
+      } catch (e) {
+        if (!e?.refused) return { finished: false }; // it stays waiting, and the same id goes again later
+        await store.mark(id, { state: 'problem', flags: ["The office wouldn't take this entry yet"] });
+        continue;
+      }
+      const ok = sent.status !== 'differs' && back && same(entry, back.entry);
+      await store.mark(id, ok
+        ? { state: 'sent', flags: back.flags ?? [], confirmedAt: now().toISOString() }
+        : { state: 'problem', flags: ['The office copy differs from this iPad'] });
+    }
+    return { finished: true };
+  }
+
+  return {
+    run() {
+      running ??= pass().finally(() => { running = null; });
+      return running;
+    },
+  };
+}
+
+
+// Stands in for the office side. It keeps every entry by its id.
+const CLOCK_LIMIT_MIN = 5;
+
+class Office {
+  constructor({ now = () => new Date(), saved = [] } = {}) {
+    this.now = now;
+    this.entries = new Map(saved);
+    this.refused = [];
+  }
+
+  send({ entry, sentAt }) {
+    const have = this.entries.get(entry.id);
+    if (have) {
+      if (same(have.entry, entry)) return { status: 'already here' };
+      this.refused.push(entry); // the first one stays, and the other is kept to look at
+      return { status: 'differs' };
+    }
+    const minutes = Math.round((new Date(sentAt) - this.now()) / 60000);
+    this.entries.set(entry.id, { entry, clockOff: Math.abs(minutes) > CLOCK_LIMIT_MIN ? minutes : 0 });
+    return { status: 'saved' };
+  }
+
+  read(id) {
+    const have = this.entries.get(id);
+    return have ? { entry: have.entry, flags: this.flagsFor(have) } : null;
+  }
+
+  flagsFor({ entry, clockOff }) {
+    const flags = [...entry.reasons];
+    if (clockOff) flags.push(`The iPad's clock was off by ${Math.abs(clockOff)} minutes`);
+    return flags;
+  }
+
+  // One row per child per day. Two pickups stay side by side until a person settles them.
+  rows(day) {
+    const rows = new Map();
+    const inOrder = [...this.entries.values()].filter((r) => r.entry.day === day)
+      .sort((a, b) => new Date(a.entry.at) - new Date(b.entry.at));
+    for (const r of inOrder) {
+      const name = r.entry.child.name;
+      if (!rows.has(name)) rows.set(name, { child: name, arrivals: [], pickups: [], attempts: [], needsPerson: new Set() });
+      const row = rows.get(name);
+      const kind = r.entry.outcome !== 'signed' ? 'attempts' : r.entry.action === 'arriving' ? 'arrivals' : 'pickups';
+      row[kind].push(r.entry);
+      this.flagsFor(r).forEach((f) => row.needsPerson.add(f));
+    }
+    for (const row of rows.values()) {
+      if (row.arrivals.length > 1) row.needsPerson.add('second-arrival');
+      if (row.pickups.length + row.attempts.length > 1 && row.pickups.length) row.needsPerson.add('second-pickup');
+      // An arrival that another iPad sent later settles this one.
+      if (row.arrivals.length) row.needsPerson.delete('no-arrival');
+      row.needsPerson = [...row.needsPerson];
+    }
+    return [...rows.values()];
+  }
+}
+
+// Made-up children and adults. No one here is real.
+const FAMILIES = {
+  Ash: ['Pat Example', 'Lee Example'], Clover: ['Noor Sample', 'Kit Sample'], Fern: ['Dana Madeup', 'Jo Madeup'],
+  Hazel: ['Ira Pretend', 'Bo Pretend'], Juniper: ['Max Sample'], Moss: ['Sam Example', 'Ren Example'],
+  River: ['Ali Pretend', 'Tal Pretend'], Robin: ['Cam Madeup'], Rowan: ['Eli Sample', 'Fay Sample'],
+  Sage: ['Gil Example'], Willow: ['Val Pretend', 'Ned Pretend'], Wren: ['Uma Madeup', 'Oz Madeup'],
+};
+
+const madeUpList = (day, updated) => ({
+  day, updated, children: Object.entries(FAMILIES).map(([name, adults]) => ({ name, adults })),
+});
+
+
+// Every name goes in as text, never as markup.
+function h(tag, props = {}, ...kids) {
+  const el = document.createElement(tag);
+  for (const [k, v] of Object.entries(props)) {
+    if (k.startsWith('on')) el.addEventListener(k.slice(2), v);
+    else if (v === true) el.setAttribute(k, '');
+    else if (v !== false && v != null) el.setAttribute(k, v);
+  }
+  el.append(...kids.flat().filter((k) => k != null && k !== false));
+  return el;
+}
+
+const NS = 'http://www.w3.org/2000/svg';
+const svg = (tag, props, ...kids) => {
+  const el = document.createElementNS(NS, tag);
+  for (const [k, v] of Object.entries(props)) el.setAttribute(k, v);
+  el.append(...kids);
+  return el;
+};
+
+// A picture for each child, so children can find themselves too.
+const SHAPES = [
+  ['M24 4C38 12 42 28 24 42 6 28 10 12 24 4Z', 'M24 12V46'], // leaf
+  ['M10 20h28c0 14-8 20-14 24-6-4-14-10-14-24Z', 'M8 18c0-14 32-14 32 0Z'], // acorn
+  ['M4 24C6 4 42 4 44 24Z', 'M18 26h12l2 18H16Z'], // mushroom
+  ['M24 4c10 14 14 20 14 27a14 14 0 0 1-28 0C10 24 14 18 24 4Z', 'M17 31a7 7 0 0 0 7 7'], // raindrop
+  ['M2 42 18 12l10 16 6-8 12 22Z', 'M36 8a4 4 0 1 0 .1 0Z'], // mountain
+  ['M24 14a10 10 0 1 0 .1 0Z', 'M24 2v6M24 40v6M2 24h6M40 24h6M9 9l4 4M35 35l4 4M39 9l-4 4M13 35l-4 4'], // sun
+];
+const picture = (i) => svg('svg', { viewBox: '0 0 48 48', class: `pic c${i % 4}`, 'aria-hidden': 'true' },
+  ...SHAPES[i % SHAPES.length].map((d, n) => svg('path', { d, class: n ? 'b' : 'a' })));
+
+const signaturePicture = (strokes) => svg('svg', { viewBox: '0 0 1000 360', class: 'sig', role: 'img', 'aria-label': 'Signature' },
+  ...strokes.map((s) => svg('polyline', { points: s.map((p) => p.join(',')).join(' ') })));
+
+const WORDS = { arriving: 'Arriving', leaving: 'Leaving' };
+const said = (flag) => REASONS[flag] ?? flag;
+
+function mount(root, { store, sync, getList, device, now = () => new Date(), canPrint = false,
+  idleMs = 45000, doneMs = 4000, newId = () => crypto.randomUUID() }) {
+  let view = home;
+  let timer;
+  let busy = false;
+  let turn = 0;
+
+  const go = (next, wait = idleMs) => {
+    clearTimeout(timer);
+    view = next;
+    busy = false;
+    if (next !== home) timer = setTimeout(() => go(home), wait);
+    return draw(true);
+  };
+  // Any touch restarts the wait, so a slow signer isn't interrupted.
+  const touched = () => {
+    if (view === home || view.fixed) return;
+    clearTimeout(timer);
+    timer = setTimeout(() => go(home), idleMs);
+  };
+  root.addEventListener('pointerdown', touched);
+  root.addEventListener('keydown', touched);
+
+  async function draw(moved = false) {
+    const mine = ++turn;
+    const page = await view();
+    if (mine !== turn) return; // a newer screen was asked for meanwhile
+    // An unchanged screen is left alone, so a refresh never swallows a tap.
+    if (!moved && root.firstElementChild?.outerHTML === page.outerHTML) return;
+    root.replaceChildren(page);
+    if (moved) root.querySelector('h1')?.focus();
+  }
+
+  const page = (title, ...kids) => h('main', {}, h('h1', { tabindex: '-1' }, title), ...kids);
+  const startOver = () => h('button', { class: 'quiet', onclick: () => go(home) }, 'Start over');
+  const entries = async () => (await store.all()).map((r) => r.entry);
+
+  async function home() {
+    const [list, records] = [await getList(), await store.all()];
+    const day = dayOf(now());
+    const all = records.map((r) => r.entry);
+    const extra = [...new Set(all.filter((e) => e.day === day).map((e) => e.child.name))]
+      .filter((n) => !list?.children.some((c) => c.name === n));
+    const names = [...(list?.children ?? []).map((c) => c.name), ...extra];
+    const waiting = records.filter((r) => r.state !== 'sent').length;
+    const old = list?.day !== day;
+    return page('Who is here today?',
+      old && h('p', { class: 'warn' }, "Today's list hasn't arrived. Children can sign in. For pickup, please see the teacher."),
+      h('div', { class: 'grid' }, names.map((name, i) => {
+        const { arrived, left, last } = childToday(all, name, day);
+        return h('button', { class: `child ${left ? 'left' : arrived ? 'here' : ''}`, onclick: () => go(() => which({ name })) },
+          picture(i), h('b', {}, name),
+          h('small', {}, last ? `${last.action === 'leaving' ? 'Left' : 'Arrived'} ${timeText(last.at)}` : 'Tap to sign in'));
+      })),
+      h('footer', {},
+        h('button', { class: 'quiet', onclick: () => go(otherChild) }, "I don't see my child"),
+        h('p', { class: 'state', role: 'status' }, waiting ? `${waiting} saved on this iPad, waiting to send` : 'Everything is sent'),
+        h('button', { class: 'quiet', onclick: () => go(teacher, 120000) }, 'For teachers')));
+  }
+
+  function nameForm(title, label, next) {
+    const input = h('input', { id: 'name', autocomplete: 'off', autocapitalize: 'words', maxlength: '60' });
+    const form = h('form', { onsubmit: (e) => {
+      e.preventDefault();
+      const name = input.value.trim().replace(/\s+/g, ' ');
+      if (name) next(name); else input.focus();
+    } }, h('label', { for: 'name' }, label), input, h('button', { class: 'main' }, 'Next'));
+    return page(title, form, startOver());
+  }
+  const otherChild = () => nameForm("What's your child's first name?", "Child's first name", (name) => go(() => which({ name })));
+
+  async function which(child) {
+    const { arrived, left } = childToday(await entries(), child.name, dayOf(now()));
+    const next = arrived && !left ? 'leaving' : 'arriving';
+    return page(child.name,
+      h('div', { class: 'two' }, ['arriving', 'leaving'].map((action) =>
+        h('button', { class: action === next ? 'big main' : 'big', onclick: () => go(() => who(child, action)) }, WORDS[action]))),
+      startOver());
+  }
+
+  async function who(child, action) {
+    const list = await getList();
+    const adults = list?.children.find((c) => c.name === child.name)?.adults ?? [];
+    const pick = (name) => decide(child, action, { name });
+    if (!adults.length) return nameForm('What is your full name?', 'Your full name', pick);
+    return page(`${child.name} is ${action}. Who are you?`,
+      h('div', { class: 'names' }, adults.map((a) => h('button', { class: 'big', onclick: () => pick(a) }, a)),
+        h('button', { class: 'big plain', onclick: () => go(() => nameForm('What is your full name?', 'Your full name', pick)) }, 'Someone else')),
+      startOver());
+  }
+
+  async function decide(child, action, adult) {
+    if (busy) return;
+    busy = true;
+    const at = now();
+    const { teacher: stop } = check({ action, child, adult, list: await getList(), entries: await entries(), now: at });
+    if (stop) return save(child, action, adult, null, at);
+    return go(() => sign(child, action, adult));
+  }
+
+  function sign(child, action, adult) {
+    const strokes = [];
+    const canvas = h('canvas', { width: '1000', height: '360', 'aria-label': 'Sign here with your finger' });
+    const pen = canvas.getContext('2d');
+    if (pen) Object.assign(pen, { lineWidth: 7, lineCap: 'round', lineJoin: 'round', strokeStyle: '#14251b' });
+    const button = h('button', { class: 'main big', disabled: true, onclick: () => {
+      if (busy) return; // a double tap saves once
+      busy = true;
+      button.disabled = true;
+      save(child, action, adult, strokes, now());
+    } }, 'Done');
+    let line = null;
+    const point = (e) => {
+      const box = canvas.getBoundingClientRect();
+      return [Math.round((e.clientX - box.left) * 1000 / (box.width || 1000)), Math.round((e.clientY - box.top) * 360 / (box.height || 360))];
+    };
+    const stop = () => { line = null; button.disabled = busy || inkLength(strokes) < MIN_INK; };
+    canvas.addEventListener('pointerdown', (e) => {
+      if (line) return; // one finger at a time
+      e.preventDefault();
+      canvas.setPointerCapture?.(e.pointerId);
+      strokes.push(line = [point(e)]);
+    });
+    canvas.addEventListener('pointermove', (e) => {
+      if (!line) return;
+      const p = point(e);
+      const [x, y] = line.at(-1);
+      if (Math.hypot(p[0] - x, p[1] - y) < 3) return;
+      line.push(p);
+      if (pen) { pen.beginPath(); pen.moveTo(x, y); pen.lineTo(...p); pen.stroke(); }
+    });
+    canvas.addEventListener('pointerup', stop);
+    canvas.addEventListener('pointercancel', stop);
+    return page(`${adult.name}, please sign your full name`,
+      h('p', {}, `${child.name} is ${action}, ${timeText(localISO(now()))}`),
+      canvas,
+      h('div', { class: 'two' },
+        h('button', { class: 'big', onclick: () => {
+          strokes.length = 0; line = null; pen?.clearRect(0, 0, 1000, 360); button.disabled = true;
+        } }, 'Clear'), button),
+      startOver());
+  }
+
+  async function save(child, action, adult, signature, at) {
+    let entry;
+    try {
+      entry = makeEntry({ id: newId(), action, child, adult, signature, now: at, device,
+        list: await getList(), entries: await entries() });
+      await store.save(entry);
+    } catch {
+      const failed = () => page("That didn't save", h('p', { class: 'warn' }, 'Please sign the paper sheet and tell a teacher.'),
+        h('button', { class: 'main big', onclick: () => go(home) }, 'OK'));
+      failed.fixed = true;
+      return go(failed, 60000);
+    }
+    sync.run().then(() => view === home && draw(), () => {});
+    const stopped = entry.outcome === 'sent-to-teacher';
+    const after = () => stopped
+      ? page('Please see the teacher', h('p', { class: 'warn' }, `${child.name} stays with the teachers until they've checked.`),
+        h('ul', {}, entry.reasons.filter((r) => r !== 'no-arrival').map((r) => h('li', {}, said(r)))),
+        h('button', { class: 'main big', onclick: () => go(home) }, 'OK'))
+      : page(`${child.name} is signed ${action === 'arriving' ? 'in' : 'out'}`,
+        h('p', { class: 'done' }, `${timeText(entry.at)}, saved on this iPad`),
+        h('button', { class: 'main big', onclick: () => go(home) }, 'OK'));
+    after.fixed = true;
+    return go(after, stopped ? 60000 : doneMs);
+  }
+
+  async function teacher() {
+    const day = dayOf(now());
+    const [list, records] = [await getList(), await store.all()];
+    const today = records.filter((r) => r.entry.day === day);
+    const count = (s) => records.filter((r) => r.state === s).length;
+    const states = { waiting: 'Waiting', sent: 'Sent', problem: 'Check this' };
+    return page("Today's sheet",
+      h('p', {}, 'Count the children yourself. This is a record, not a headcount.'),
+      h('p', {}, h('b', {}, `${count('waiting')} waiting to send, ${count('sent')} sent`),
+        count('problem') ? h('b', { class: 'bad' }, `, ${count('problem')} to check`) : null,
+        list?.updated ? `. List updated ${new Date(list.updated).toDateString()}, ${timeText(list.updated)}.` : '. No list yet.'),
+      today.length ? h('div', { class: 'scroll' }, h('table', {},
+        h('thead', {}, h('tr', {}, ['Child', 'Time', 'Adult', 'Signature', 'To check'].map((t) => h('th', {}, t)))),
+        h('tbody', {}, today.map(({ entry: e, state, flags }) => h('tr', {},
+          h('td', {}, h('b', {}, e.child.name)),
+          h('td', {}, `${e.outcome === 'signed' ? WORDS[e.action] : 'Asked to pick up'} ${timeText(e.at)}`),
+          h('td', {}, e.adult.name),
+          h('td', {}, e.signature ? signaturePicture(e.signature) : 'Sent to the teacher'),
+          h('td', {}, [...new Set([...e.reasons, ...flags])].map(said).join('. '), h('small', {}, ` ${states[state]}`)))))))
+        : h('p', {}, 'No one has signed in yet today.'),
+      h('div', { class: 'two' },
+        h('button', { class: 'big', onclick: async (ev) => {
+          ev.target.disabled = true;
+          const { finished } = await sync.run();
+          await go(teacher, 120000);
+          if (!finished) root.querySelector('h1').after(h('p', { class: 'warn' }, 'No connection yet. Nothing is lost.'));
+        } }, 'Send now'),
+        canPrint && h('button', { class: 'big', onclick: () => print() }, 'Print')),
+      h('button', { class: 'quiet', onclick: () => go(home) }, 'Back'));
+  }
+
+  draw();
+  return { home: () => go(home), refresh: () => (view === home ? draw() : undefined) };
+}
+
+
+// The practice page: the same screens, with a pretend office in the same page and a switch for the signal.
+const OFFICE_KEY = 'forest-practice-office';
+const $ = (id) => document.getElementById(id);
+const keep = (value) => { try { value ? localStorage.setItem(OFFICE_KEY, JSON.stringify(value)) : localStorage.removeItem(OFFICE_KEY); } catch { /* not kept */ } };
+const kept = () => { try { return JSON.parse(localStorage.getItem(OFFICE_KEY)) ?? []; } catch { return []; } };
+
+// Used only where this browser won't keep data for the page.
+function memoryStore() {
+  let list = [];
+  return {
+    save: async (entry) => { list.push({ id: entry.id, entry, state: 'waiting', flags: [] }); },
+    mark: async (id, change) => { list = list.map((r) => (r.id === id ? { ...r, ...change } : r)); },
+    all: async () => list,
+    forgets: true,
+  };
+}
+
+async function practice() {
+  let store;
+  try { store = await openStore('forest-practice'); await store.all(); } catch { store = memoryStore(); }
+  let office = new Office({ saved: kept() });
+  let signal = document.body.dataset.signal === 'on';
+  let freshList = true;
+  const connected = () => signal && navigator.onLine !== false;
+  const line = {
+    send: async (entry) => {
+      if (!connected()) throw new Error('No signal');
+      const answer = office.send({ entry, sentAt: localISO(new Date()) });
+      keep([...office.entries]);
+      return answer;
+    },
+    read: async (id) => { if (!connected()) throw new Error('No signal'); return office.read(id); },
+  };
+  const sync = createSync({ store, office: line });
+  const getList = async () => {
+    const d = new Date();
+    if (!freshList) d.setDate(d.getDate() - 1);
+    d.setHours(8, 10, 0, 0);
+    return madeUpList(dayOf(d), localISO(d));
+  };
+  const screen = mount($('app'), { store, sync, getList, device: 'practice-ipad' });
+
+  function showOffice() {
+    const rows = office.rows(dayOf(new Date()));
+    const times = (list) => list.map((e) => `${timeText(e.at)}, ${e.adult.name}`).join('; ') || 'None yet';
+    $('office').replaceChildren(rows.length
+      ? h('table', {}, h('thead', {}, h('tr', {}, ['Child', 'Arrived', 'Left', 'For a person to check'].map((t) => h('th', {}, t)))),
+        h('tbody', {}, rows.map((r) => h('tr', {}, h('td', {}, h('b', {}, r.child)), h('td', {}, times(r.arrivals)),
+          h('td', {}, r.pickups.length || !r.attempts.length ? times(r.pickups) : `Not signed out. Asked: ${times(r.attempts)}`),
+          h('td', {}, r.needsPerson.map((f) => REASONS[f] ?? f).join('. ') || 'Nothing')))))
+      : h('p', {}, 'Nothing has reached the office yet. Sign a child in, then turn the signal on.'));
+    $('signal').textContent = connected() ? 'Signal is on. Turn it off' : signal ? 'This device is offline' : 'No signal. Turn it on';
+    $('signal').setAttribute('aria-pressed', String(connected()));
+    $('list').textContent = freshList ? "Pretend today's list didn't arrive" : "Bring back today's list";
+  }
+  const send = async () => { await sync.run().catch(() => {}); screen.refresh(); showOffice(); };
+
+  $('signal').onclick = () => { signal = !signal; send(); };
+  $('list').onclick = () => { freshList = !freshList; screen.home(); showOffice(); };
+  let sure = false;
+  $('clear').onclick = async () => {
+    if (!sure) { sure = true; $('clear').textContent = 'Tap again to clear every practice entry'; return; }
+    keep(null);
+    store.close?.();
+    if (!store.forgets) await new Promise((ok) => { const r = indexedDB.deleteDatabase('forest-practice'); r.onsuccess = r.onerror = r.onblocked = ok; });
+    location.reload();
+  };
+  addEventListener('online', send);
+  addEventListener('offline', showOffice);
+  setInterval(send, 3000);
+  if (store.forgets) $('note').textContent = "This browser won't keep practice entries after you close the page.";
+  showOffice();
+}
+practice();
+
+</script>
+<script>
+(async () => {
+  const say = (text) => { document.getElementById('saved').textContent = text; };
+  try {
+    await navigator.serviceWorker.register('sw.js');
+    await navigator.serviceWorker.ready;
+    say('Saved on this device. It opens with no signal.');
+    navigator.storage?.persist?.().catch(() => {});
+  } catch { say('Not saved for offline use yet. Connect to Wi-Fi and open it again.'); }
+})();
+</script>
+</body>
+</html>
